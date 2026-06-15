@@ -1,0 +1,10 @@
+{
+  "eval_pairs": 80,
+  "avg_top1_similarity": 0.519,
+  "self_eval_pairs": 647,
+  "top1": 0.8841,
+  "top3": 0.9351,
+  "train_pairs": 647,
+  "index_pairs": 809,
+  "model": "char-ngram-tfidf-retrieval"
+}

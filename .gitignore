@@ -1,0 +1,12 @@
+﻿__pycache__/
+*.pyc
+*.pyo
+*.log
+.cache/
+InformationSecurity_autodl/
+InformationSecurity_autodl_package.zip
+outputs/gpt2-dialogbot-shipqa*/
+*.bin
+*.pt
+*.pth
+*.safetensors
