@@ -1,10 +1,10 @@
 # AutoDL 训练说明
 
-本压缩包用于在 AutoDL GPU 环境中训练“造船安全低延迟语音问答系统”的文本问答模型。
+本项目的最终有效路线是 **Qwen2.5-Instruct + LoRA/SFT**，并保留一个 CPU 可运行的低延迟检索式基线用于课堂演示。
 
 ## 1. 上传与解压
 
-将压缩包上传到 AutoDL，例如 `/root/autodl-tmp/`，然后执行：
+将项目压缩包上传到 AutoDL，例如 `/root/autodl-tmp/`，然后执行：
 
 ```bash
 cd /root/autodl-tmp
@@ -18,15 +18,16 @@ cd InformationSecurity_autodl
 
 ```bash
 pip install -r requirements.txt
+pip install -U peft
 ```
 
-如果环境里已经预装了 `transformers 5.x`，建议先按本项目要求降级到 4.x 稳定版：
+如果环境里已经预装了 `transformers 5.x`，建议使用 4.x 稳定版：
 
 ```bash
-pip install -U "transformers>=4.40.0,<5.0.0" "datasets>=2.18.0" "accelerate>=0.29.0"
+pip install -U "transformers>=4.40.0,<5.0.0" "datasets>=2.18.0" "accelerate>=0.29.0" "peft>=0.11.0"
 ```
 
-如果下载 HuggingFace 模型较慢，可设置镜像：
+如果 HuggingFace 下载不稳定，可设置镜像：
 
 ```bash
 export HF_ENDPOINT=https://hf-mirror.com
@@ -38,36 +39,31 @@ export HF_ENDPOINT=https://hf-mirror.com
 python scripts/prepare_dataset.py
 ```
 
-生成文件位于：
+生成文件位于 `data/processed/`：
 
-```text
-data/processed/
-```
+- `ship_qa_all.jsonl`
+- `train.jsonl`
+- `valid.jsonl`
+- `test.jsonl`
+- `dataset_stats.json`
 
-其中：
+当前数据集规模：
 
-- `train.jsonl`、`valid.jsonl`、`test.jsonl` 为标准聊天格式数据。
-- `train_gpt2_dialog.jsonl`、`valid_gpt2_dialog.jsonl` 为 GPT2-Dialogbot 微调文本格式。
+- 总样本：404 条多轮对话记录
+- 训练集：323 条
+- 验证集：40 条
+- 测试集：41 条
+- 问答回合展开后：809 个问答回合
 
-## 4. 训练 GPT2-Dialogbot 生成式模型
+## 4. 训练 Qwen LoRA
 
-推荐最终路线是 **Qwen2.5-Instruct + LoRA**。作业要求中的 GPT2-Dialogbot 和 ChatGLM 是示例模型，题目允许替换；Qwen2.5-Instruct 是更强的中文指令模型，更适合少量领域数据微调。
-
-### 推荐：Qwen2.5-Instruct + LoRA
-
-安装 LoRA 依赖：
-
-```bash
-pip install -U peft
-```
-
-训练：
+推荐直接运行：
 
 ```bash
 bash run_autodl_qwen_lora.sh
 ```
 
-等价命令如下：
+等价完整命令如下：
 
 ```bash
 python scripts/train_qwen_lora_sft.py \
@@ -80,7 +76,13 @@ python scripts/train_qwen_lora_sft.py \
   --output-dir outputs/qwen-shipqa-lora
 ```
 
-训练完成后测试：
+训练完成后，LoRA adapter 保存在：
+
+```text
+outputs/qwen-shipqa-lora/
+```
+
+## 5. 推理测试
 
 ```bash
 python scripts/infer_qwen_lora.py \
@@ -89,112 +91,53 @@ python scripts/infer_qwen_lora.py \
   --question "船厂密闭空间作业前需要注意什么？"
 ```
 
-如果显存充足，也可以将 `--model-name` 和 `--base-model` 换为：
+如果显存充足，也可以把 `--model-name` 和 `--base-model` 换为更大的 Qwen Instruct 模型。
+
+## 6. 使用已训练权重
+
+仓库中提供了已训练 LoRA adapter 的 zip 分片：
 
 ```text
-Qwen/Qwen2.5-1.5B-Instruct
+artifacts/qwen_lora_adapter_parts/
 ```
 
-### 备选实验：GPT2-Dialogbot
-
-推荐使用 SFT 训练脚本。它会把多轮对话展开为“问题 prompt -> assistant 答案”的监督样本，并只对答案部分计算 loss，生成质量通常比整段文本续写训练更稳定：
+在 AutoDL/Linux 中进入该目录后合并：
 
 ```bash
-bash run_autodl_sft_train.sh
+cat qwen_lora_adapter.zip.part01 qwen_lora_adapter.zip.part02 qwen_lora_adapter.zip.part03 > qwen_lora_adapter.zip
+unzip qwen_lora_adapter.zip
 ```
 
-等价命令如下：
-
-```bash
-python scripts/train_hf_gpt2_sft.py \
-  --model-name shibing624/gpt2-dialogbot-base-chinese \
-  --max-length 300 \
-  --epochs 8 \
-  --batch-size 1 \
-  --gradient-accumulation-steps 8 \
-  --learning-rate 5e-5 \
-  --prompt-style native \
-  --output-dir outputs/gpt2-dialogbot-shipqa-native-sft
-```
-
-训练完成后，模型保存在：
+解压后应得到：
 
 ```text
-outputs/gpt2-dialogbot-shipqa-native-sft/
+outputs/qwen-shipqa-lora/
 ```
 
-如果只想复现早期整段文本续写式训练，也可以运行：
+然后按第 5 节命令推理。
 
-```bash
-python scripts/train_hf_gpt2_dialogbot.py \
-  --model-name shibing624/gpt2-dialogbot-base-chinese \
-  --epochs 3 \
-  --batch-size 1 \
-  --gradient-accumulation-steps 8 \
-  --output-dir outputs/gpt2-dialogbot-shipqa
-```
+## 7. 低延迟检索基线
 
-如果显存充足，可以改为：
-
-```bash
-python scripts/train_hf_gpt2_dialogbot.py \
-  --model-name shibing624/gpt2-dialogbot-base-chinese \
-  --epochs 3 \
-  --batch-size 2 \
-  --gradient-accumulation-steps 4 \
-  --output-dir outputs/gpt2-dialogbot-shipqa
-```
-
-训练完成后可运行生成式问答测试：
-
-```bash
-python scripts/infer_hf_gpt2_dialogbot.py \
-  --model-dir outputs/gpt2-dialogbot-shipqa-native-sft \
-  --question "船厂密闭空间作业前需要注意什么？"
-```
-
-也可以不传 `--question`，脚本会自动测试 3 个示例问题：
-
-```bash
-python scripts/infer_hf_gpt2_dialogbot.py --model-dir outputs/gpt2-dialogbot-shipqa-native-sft
-```
-
-如果生成式 GPT2 输出质量仍不稳定，最终课堂演示建议使用低延迟检索增强问答：
-
-```bash
-bash run_final_demo.sh
-```
-
-该脚本会训练 TF-IDF 检索基线并输出带来源的稳定问答结果。
-
-## 5. 运行低延迟检索基线
-
-如果想先验证数据和问答链路，可运行：
+如果只需要先验证数据和课堂演示链路，可运行：
 
 ```bash
 python scripts/train_retrieval_baseline.py
-python scripts/chat_retrieval_baseline.py
+python scripts/chat_retrieval_baseline.py --question "船厂密闭空间作业前需要注意什么？"
 ```
 
-该基线不依赖大模型，速度快，适合课堂演示低延迟问答。
+该基线不依赖大模型，速度快，并会输出参考来源，适合展示“低延迟问答”部分。
 
-## 6. 当前数据集规模
-
-- 总样本：404 条多轮对话记录
-- 训练集：323 条
-- 验证集：40 条
-- 测试集：41 条
-- 问答回合展开后：809 个问答回合
-
-## 7. 常见问题
+## 8. 常见问题
 
 ### CUDA 显存不够
 
-降低 batch size：
+保持：
 
 ```bash
 --batch-size 1 --gradient-accumulation-steps 8
 ```
+
+必要时降低 `--max-length`。
 
 ### 模型下载失败
 
@@ -204,7 +147,7 @@ python scripts/chat_retrieval_baseline.py
 export HF_ENDPOINT=https://hf-mirror.com
 ```
 
-或提前把模型下载到 AutoDL 数据盘，再将 `--model-name` 改成本地模型路径。
+或提前把基座模型下载到 AutoDL 数据盘，再把 `--model-name` / `--base-model` 改成本地模型路径。
 
 ### CPU 训练太慢
 

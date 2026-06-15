@@ -51,20 +51,6 @@ def to_hf_chat(obj: dict):
     }
 
 
-def to_gpt2_dialog_text(obj: dict):
-    parts = []
-    for message in obj["messages"]:
-        role = message["role"]
-        content = message["content"].strip()
-        if role == "system":
-            parts.append(f"[系统]{content}")
-        elif role == "user":
-            parts.append(f"[用户]{content}")
-        elif role == "assistant":
-            parts.append(f"[助手]{content}")
-    return "".join(parts)
-
-
 def write_jsonl(path: Path, rows):
     with path.open("w", encoding="utf-8", newline="\n") as f:
         for row in rows:
@@ -105,8 +91,6 @@ def main():
     write_jsonl(out_dir / "train.jsonl", train)
     write_jsonl(out_dir / "valid.jsonl", valid)
     write_jsonl(out_dir / "test.jsonl", test)
-    write_jsonl(out_dir / "train_gpt2_dialog.jsonl", [{"text": to_gpt2_dialog_text(x)} for x in train])
-    write_jsonl(out_dir / "valid_gpt2_dialog.jsonl", [{"text": to_gpt2_dialog_text(x)} for x in valid])
 
     doc_ids = []
     categories = []

@@ -38,8 +38,6 @@ python scripts/prepare_dataset.py
 - `train.jsonl`
 - `valid.jsonl`
 - `test.jsonl`
-- `train_gpt2_dialog.jsonl`
-- `valid_gpt2_dialog.jsonl`
 - `dataset_stats.json`
 
 默认按 8:1:1 切分训练、验证、测试集。
@@ -89,3 +87,13 @@ python scripts/infer_qwen_lora.py \
 ```
 
 当前机器若只有 CPU，建议运行检索式基线；LoRA 训练建议在 AutoDL 或其他 GPU 环境中完成。
+
+## 已训练 LoRA 权重
+
+`qwen_lora_adapter.zip` 超过 GitHub 单文件大小限制，已拆分到：
+
+```text
+artifacts/qwen_lora_adapter_parts/
+```
+
+进入该目录后按 README 说明合并分片，即可得到 `outputs/qwen-shipqa-lora/` 适配器目录。推理时仍需配合 `Qwen/Qwen2.5-0.5B-Instruct` 基座模型。
